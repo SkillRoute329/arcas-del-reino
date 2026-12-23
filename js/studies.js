@@ -1,0 +1,21 @@
+// Estudios y guías en los que se apoya el bufón. «rule» explica qué hace el juego con cada uno.
+export const STUDIES = [
+  { t: 'Anotar funciona', b: 'Una revisión de 138 experimentos (19.951 personas) encontró que seguir el propio progreso ayuda a cumplir metas, y más cuando queda por escrito.',
+    rule: 'Por eso cada día anotado es una piedra, haya gastado o no.', src: 'Harkin y otros, Psychological Bulletin, 2016', url: 'https://eprints.whiterose.ac.uk/id/eprint/87431/' },
+  { t: 'El hábito tarda unos 66 días', b: 'En promedio, con enorme variación: de 18 a 254 días según la persona. Faltar un día suelto casi no afecta; faltar muchos, sí.',
+    rule: 'Por eso el último horizonte se abre a los 66 días y un olvido aislado no corta su racha.', src: 'Lally y otros, European Journal of Social Psychology, 2010', url: 'https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit' },
+  { t: 'Gastamos más de lo que creemos', b: 'Diez estudios muestran que calculamos los gastos futuros pensando en un mes típico y olvidamos los raros: el regalo, el arreglo, la multa.',
+    rule: 'Por eso uso lo que gastó de verdad y no lo que usted dice que gasta.', src: 'Howard y otros, Journal of Marketing Research, 2022', url: 'https://research-portal.st-andrews.ac.uk/en/publications/understanding-and-neutralizing-the-expense-prediction-bias-the-ro/' },
+  { t: '50, 30 y 20', b: 'Una guía sencilla: hasta la mitad del ingreso neto en necesidades, hasta 30 % en gustos y al menos 20 % en ahorro y deudas. Es una referencia, no una ley: con ingresos bajos o alquiler alto cuesta cumplirla.',
+    rule: 'Si los gustos pasan del 30 %, el salón de fiestas se lleva piedras de la torre.', src: 'Warren y Tyagi, All Your Worth, 2005', url: 'https://www.bankrate.com/personal-finance/what-is-the-50-30-20-rule' },
+  { t: 'Un fondo para la tormenta', b: 'La recomendación habitual es guardar de tres a seis meses de gastos esenciales, y más si el ingreso es irregular.',
+    rule: 'Mido cuántos meses aguanta el reino con lo que hay en las arcas.', src: 'Guía del CFPB (EE. UU.) y Experian', url: 'https://www.consumerfinance.gov/es/empiece-poco-a-poco-y-ahorre/guia-para-hacer-un-fondo-de-emergencia/' },
+  { t: 'Deudas con techo', b: 'Una guía pública sugiere mantener todas las deudas en 15 a 20 % del ingreso, y con vivienda propia no pasar de 36 %.',
+    rule: 'Hasta 20 % no resta. Desde ahí la salud del reino baja.', src: 'CFPB, Your Money, Your Goals', url: 'https://files.consumerfinance.gov/f/documents/cfpb_your-money-your-goals_debt_income_calc_tool_2018-11_ADA.pdf' },
+  { t: 'Los plazos optimistas', b: 'Imaginamos el plan perfecto y subestimamos cuánto tardará. Mirar cuánto tardamos otras veces corrige bastante el error.',
+    rule: 'Por eso cada proyecto se juzga por su ritmo real de aportes, no por sus promesas.', src: 'Buehler, Griffin y Ross, 1994', url: 'https://bear.warrington.ufl.edu/brenner/mar7588/Papers/buehler-et-al-1994.pdf' },
+  { t: 'Cerca de la meta se corre más', b: 'Al acercarse a un premio, las personas aceleran.',
+    rule: 'Por eso cada proyecto se ve construirse por partes en el mapa.', src: 'Kivetz, Urminsky y Zheng, Journal of Marketing Research, 2006', url: 'https://business.columbia.edu/faculty/research/goal-gradient-hypothesis-resurrected-purchase-acceleration-illusionary-goal' },
+  { t: 'La tarjeta duele menos', b: 'En subastas reales, quienes pagaban con tarjeta ofrecieron bastante más que quienes pagaban en efectivo, aunque el efecto no siempre aparece.',
+    rule: 'Anote el gasto cuando pasa la tarjeta, no cuando llega el resumen.', src: 'Prelec y Simester, Marketing Letters, 2001', url: 'https://www.wikipedia.org/wiki/Pain_of_paying' },
+];

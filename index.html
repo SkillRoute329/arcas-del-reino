@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Arcas del Reino</title>
+<meta name="claude:search" content="Juego medieval de finanzas personales en español. La persona es rey o reina, anota ingresos y gastos, y un bufón sarcástico le habla en viñetas de cómic. Un mapa de pergamino crece con el hábito: castillo piedra a piedra, islas que aparecen y proyectos de ahorro que se construyen. También: control de gastos, presupuesto 50/30/20, budget game, expense tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Anote sus ingresos y gastos, y mire crecer su castillo. El bufón se encarga de decirle la verdad.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2a1a10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arcas">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app" data-view="reino">
+  <section id="kingdom" aria-label="Mapa del reino"><canvas id="map" role="img" aria-label="Mapa de pergamino con el peñón del reino, visto de frente sobre el mar: castillo, arcas, edificios de cada gasto y proyectos. Todo se puede abrir también desde los botones."></canvas><i class="rod up"></i><i class="rod down"></i></section>
+  <header id="top"></header>
+  <div id="sample" hidden></div>
+  <div id="quest"></div>
+  <div id="zoom"><button data-do="zoom-in" aria-label="Acercar">+</button><button data-do="zoom-out" aria-label="Alejar">−</button></div>
+  <aside id="bufon" aria-label="El bufón"></aside>
+  <main id="panel"></main>
+  <nav id="nav" aria-label="Secciones"></nav>
+</div>
+<div id="intro" hidden></div>
+<dialog id="sheet"></dialog>
+<dialog id="visit" aria-label="El bufón tiene algo para decirle"></dialog>
+<div id="toast" role="status"></div>
+<noscript>Este juego necesita JavaScript para funcionar.</noscript>
+<script type="module" src="js/ui.js"></script>
+</body>
+</html>
