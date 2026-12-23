@@ -199,3 +199,4 @@ details.study{border-bottom:1.5px solid var(--line)}details.study summary{paddin
 #sheet textarea{width:100%;font:inherit;font-size:16px;padding:10px;border:2px solid #8a5a2e;border-radius:6px;background:#fffaf0;color:inherit;resize:vertical}#quest #sincopia{background:#8e1f2d;color:#fff6e0}
 @media(min-aspect-ratio:1/1) and (max-height:500px){#intro.cover .foot{grid-template-columns:1fr 1.3fr}#intro.cover .foot .main{grid-column:1/-1}}
 #sheet .foot + .hint{margin-top:12px}
+#intro.cover .foot[hidden]{display:none}#busca{position:relative;z-index:1;margin:0 0 40px;font-size:20px}

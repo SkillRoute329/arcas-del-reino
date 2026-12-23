@@ -44,6 +44,13 @@ export const settle = () => { try { return self.claude?.use && localStorage.getI
 
 // ---------- varios aparatos ----------
 // `sent` es lo último que se supo de la nube, por documento. Con eso se distingue qué cambió acá y qué cambió en otro aparato.
+let safe = false, onSafe = () => {}; // `safe`: lo último anotado ya está en la cuenta. Quien no puede guardar ahí tiene que seguir viendo el aviso.
+export const inCloud = () => safe;
+const mark = v => { if (v !== safe) { safe = v; onSafe(v); } };
+// Dos reinos distintos nunca se mezclan ni se pisan: el que no queda en uso se aparta y se puede recuperar.
+const ASIDE = 'arcas/apartado';
+export const aside = () => { try { return JSON.parse(localStorage.getItem(ASIDE)); } catch { return null; } };
+const twins = (a, b) => a.createdAt === b.createdAt && (!a.tx?.length || !b.tx?.length || a.tx.some(t => b.tx.some(x => x.id === t.id)));
 let cloud = null, me = null, sent = {}, running = null, again = false, notify = () => {}, current = () => null;
 const BASE = id => `arcas/nube/${id}`;
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), plain = o => o && typeof o === 'object' && !Array.isArray(o), listed = l => Array.isArray(l) && l.every(x => x?.id);
@@ -75,25 +82,31 @@ function reconcile(docs) {
   else if (remote) {
     // Un reino recién fundado en otro aparato no pisa al que ya tiene más historia.
     const other = mine?.createdAt && remote.ready && remote.tx.length > (mine.tx?.length || 0) && remote.createdAt < mine.createdAt;
-    if (other || remote.updatedAt > (mine?.updatedAt || 0)) st = remote;
+    if (other || !mine?.ready || remote.updatedAt > (mine.updatedAt || 0)) st = remote;
+    if (mine?.ready && remote.ready && !twins(mine, remote)) { try { localStorage.setItem(ASIDE, JSON.stringify(st === remote ? mine : remote)); } catch { /* sin lugar */ } }
   }
   sent = { ...docs }; if (st && !eq(st, mine)) { saveLocal(st); notify(st); }
   return st;
 }
 async function pass() {
-  const snap = await cloud.get(); if (snap.metadata?.fromCache) return; // sin conexión: queda en el aparato y se junta después
-  const known = Object.keys(sent).length > 0, st = reconcile(Object.fromEntries(snap.docs.map(d => [d.id, d.data().json]))); remember();
+  const snap = await cloud.get(); if (snap.metadata?.fromCache) return mark(false); // sin conexión: queda en el aparato y se junta después
+  const known = Object.keys(sent).length > 0, docs = Object.fromEntries(snap.docs.map(d => [d.id, d.data().json])), saved = docs.apartado; delete docs.apartado;
+  try { if (saved) localStorage.setItem(ASIDE, saved); } catch { /* sin lugar */ }
+  const st = reconcile(docs), mineAside = localStorage.getItem(ASIDE); if (mineAside && mineAside !== saved) await cloud.doc('apartado').set({ json: mineAside }); // antes que nada, para no perderlo
+  remember();
   if (!st || !(st.ready || known)) return;
   const parts = split(st); for (const k of Object.keys(sent)) if (!parts[k]) parts[k] = { tx: [] }; // un mes que quedó vacío
   const jobs = Object.entries(parts).map(([k, v]) => [k, JSON.stringify(v)]).filter(([k, j]) => sent[k] !== j).sort(a => a[0] === 'base' ? 1 : -1);
   for (const [k, json] of jobs) { await cloud.doc(k).set({ json }); sent[k] = json; remember(); }
+  mark(true);
 }
 // De a una pasada por vez; si algo cambia en el medio, se hace otra al terminar.
 export function sync() {
   if (!cloud) return Promise.resolve(); if (running) { again = true; return running; }
-  return running = (async () => { do { again = false; try { await pass(); } catch { /* se reintenta con el próximo cambio o al volver la conexión */ } } while (again); running = null; })();
+  return running = (async () => { do { again = false; try { await pass(); } catch { mark(false); /* se reintenta con el próximo cambio o al volver la conexión */ } } while (again); running = null; })();
 }
-export async function connectCloud(onState, get) {
+export async function connectCloud(onState, get, whenSafe) {
+  if (whenSafe) onSafe = whenSafe;
   if (!self.claude?.use) return;
   try {
     const who = await identify(); if (!who) return;
@@ -101,7 +114,7 @@ export async function connectCloud(onState, get) {
     const db = await claude.use('db'); if (!db) return;
     me = who.id; notify = onState; current = get; try { sent = JSON.parse(localStorage.getItem(BASE(me))) || {}; } catch { sent = {}; }
     cloud = db.collection('data/users/' + me); await sync();
-    cloud.onSnapshot?.(s => { if (!s.metadata?.fromCache && s.docs.some(d => sent[d.id] !== d.data().json)) sync(); }, () => {});
+    cloud.onSnapshot?.(s => { if (!s.metadata?.fromCache && s.docs.some(d => d.id !== 'apartado' && sent[d.id] !== d.data().json)) sync(); }, () => {});
     self.addEventListener?.('online', sync); self.document?.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   } catch { /* queda en el aparato */ }
 }
