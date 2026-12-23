@@ -195,3 +195,4 @@ details.study{border-bottom:1.5px solid var(--line)}details.study summary{paddin
 [hidden].check{display:none}
 @media(max-width:400px){#top{gap:3px}#top .stat{padding-inline:2px 7px}}
 @media(max-width:350px){.stat b{font-size:14px}.stat img{width:20px;height:20px}#top .stat{padding-inline:2px 5px}.ring{width:52px;height:52px}#royal{gap:5px}}
+.stat b small{display:block;font:500 11px/1 Alegreya,serif;opacity:.8}#cuenta+#falta{margin-top:12px}

@@ -85,7 +85,11 @@ export function upgrade(st) {
   if (st.cv >= 4 || !st.cats.length) return st;
   // Las categorías propias caían todas en la Feria sin avisar: las que quedaron con esos valores de fábrica van a donde dice su nombre.
   for (const c of st.cats) if (c.kind === 'out' && c.place === 'mercado' && c.nature === 'need' && !CATALOG.out.some(x => x.id === c.id)) { const g = guess(c.name, ...(c.subs || []).map(s => s.name)); if (g) { c.place = g.place; c.nature = g.nature; if (c.icon === 'coin') c.icon = g.icon; } }
-  if (st.cv >= 3) { st.cv = 4; return st; }
+  if (st.cv >= 3) {
+    // Una versión de prueba había pasado al saldo inicial lo anotado con fecha anterior a la fundación. Si el saldo es justo esa suma, se saca, para no contarlo dos veces.
+    let n = 0; for (const t of st.tx) if (t.date < st.createdAt && !t.prev) { n = cents(n + (t.type === 'in' ? t.amount : -t.amount)); if (n && n === st.opening) { st.opening = 0; break; } }
+    st.cv = 4; return st;
+  }
   if (st.cv >= 2) { st.cv = 4; return st; }
   for (const c of st.cats) { const d = CATALOG.out.find(x => x.id === c.id); if (!d || c.subs) continue; c.subs = structuredClone(d.subs); if (c.name === OLD[c.id]) { c.name = d.name; c.icon = d.icon; } }
   const i = st.cats.findIndex(c => c.id === 'transporte');
@@ -357,9 +361,10 @@ export function health(st, now, m = monthly(st, now)) {
 
 export const dueOf = (r, ym) => { const [y, m] = ym.split('-').map(Number); return `${ym}-${pad(Math.min(r.day, lastDay(y, m)))}`; };
 export function pendingRecurring(st, now) {
+  // Un ingreso declarado hoy con día de cobro ya pasado también se pregunta: el saldo inicial es sólo el ahorro previo.
   // También los del mes pasado: quien cobra el 31 no siempre abre el juego ese mismo día.
   return [monthOf(addMonths(monthOf(now) + '-01', -1)), monthOf(now)].flatMap(ym => st.recurring.map(r => ({ ...r, ym, due: dueOf(r, ym) }))
-    .filter(r => r.due <= now && r.due >= r.createdAt && !skipped(r, ym) && !st.tx.some(t => t.rid === r.id && monthOf(t.date) === ym)));
+    .filter(r => r.due <= now && (r.due >= r.createdAt || (r.type === 'in' && ym === monthOf(r.createdAt))) && !skipped(r, ym) && !st.tx.some(t => t.rid === r.id && monthOf(t.date) === ym)));
 }
 
 // ---------- desafío semanal del bufón: tres piedras si se cumple ----------

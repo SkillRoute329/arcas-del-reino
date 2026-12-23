@@ -73,7 +73,7 @@ export function speeches(st, a) {
       `«${n}»: ${pct(leak[1] / m.inc)} de lo que entra. No es un gasto, es un heredero.`,
       `¿Sabe qué hay al final del año de «${n}»? ${y} menos y una anécdota que nadie recuerda bien.`], seed), 'libro');
   }
-  if (a.reserves < 0) say('rojo', 'llanto', `Las arcas marcan ${$(a.reserves)}. O falta anotar un ingreso, o estamos gastando oro que todavía no existe.`, 'libro');
+  if (a.reserves < 0) say('rojo', 'llanto', `Las arcas marcan ${$(a.reserves)}. O falta anotar un ingreso, o estamos gastando oro que todavía no existe.`, 'arcas');
   else if (m.inc > 0 && !m.provisional && m.out > m.inc && !a.hardship) say('deficit', 'enojo', `Entran ${$(m.inc)} y salen ${$(m.out)} por mes. Con esa resta hasta yo, que cobro en cebollas, me preocupo.`, 'consejo');
 
   for (const p of st.projects) {

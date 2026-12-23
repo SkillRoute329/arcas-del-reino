@@ -1,5 +1,5 @@
 // Funciona sin conexión y escribe los avisos del bufón en el propio teléfono: el servidor sólo toca la puerta.
-const V = 'arcas-37', SHELL = ['./', 'img/castillo-0.json', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', ...['ui', 'engine', 'sim', 'jester', 'studies', 'demo', 'store', 'notify', 'world', 'art'].map(f => `js/${f}.js`),
+const V = 'arcas-39', SHELL = ['./', 'img/castillo-0.json', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', ...['ui', 'engine', 'sim', 'jester', 'studies', 'demo', 'store', 'notify', 'world', 'art'].map(f => `js/${f}.js`),
   ...['grenze-gotisch-latin-500-normal', 'grenze-gotisch-latin-700-normal', 'alegreya-latin-400-normal', 'alegreya-latin-500-normal', 'alegreya-latin-700-normal'].map(f => `fonts/${f}.woff2`),
   ...['madera', 'borde', 'moneda', 'sillar', 'portada', 'suelo-base1', 'suelo-base2', 'molino', 'establo', 'mercado', 'botica', 'monasterio', 'prestamista', 'salon0', 'salon1', 'salon2', 'salon3', 'cofre0', 'cofre1', 'cofre2', 'cofre3', 'cofre4', 'otro0', 'i-mapa', 'i-libro', 'i-martillo', 'i-gorro', 'i-mas', 'i-monedas', 'i-piedra', 'i-antorcha'].map(f => `img/${f}.webp`),
   ...['burla', 'risa', 'carcajada', 'alarma', 'sorpresa', 'aplauso', 'serio', 'aburrido', 'enojo', 'llanto'].map(f => `img/bufon-${f}.webp`),
