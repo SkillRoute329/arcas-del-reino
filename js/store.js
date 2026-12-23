@@ -1,7 +1,19 @@
 // Guardado: siempre en el dispositivo. Si la app corre dentro de Claude, además en el espacio privado de la persona.
 const KEY = 'arcas/v1';
-export function loadLocal() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
-function saveLocal(st) { try { localStorage.setItem(KEY, JSON.stringify(st)); return true; } catch { return false; } }
+let seen = null; // lo último que esta ventana leyó o escribió: con eso se sabe si otra ventana anotó algo mientras tanto
+export function loadLocal() { try { seen = localStorage.getItem(KEY); return JSON.parse(seen); } catch { return null; } }
+function saveLocal(st) { try { const j = JSON.stringify(st); localStorage.setItem(KEY, j); seen = j; return true; } catch { return false; } }
+// El juego puede estar abierto dos veces (navegador e ícono de inicio). Antes de guardar se junta lo que anotó la otra ventana; si no, una pisaría a la otra.
+export function absorb(st) {
+  try {
+    const j = localStorage.getItem(KEY); if (!j || !seen || j === seen) return false;
+    const theirs = JSON.parse(j), base = JSON.parse(seen); if (!theirs?.ready || !base?.ready || theirs.createdAt !== base.createdAt || st.createdAt !== base.createdAt) return false;
+    const out = merge(base, JSON.parse(JSON.stringify(st)), theirs, true); seen = j;
+    for (const k of Object.keys(st)) if (!(k in out)) delete st[k]; Object.assign(st, out); return true;
+  } catch { return false; }
+}
+// Pide al navegador que no borre lo guardado cuando falte lugar. Firefox preguntaría con un cartel, así que ahí no se pide.
+export const keepSafe = () => { try { if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); } catch { /* sin permiso igual se guarda */ } };
 
 // Resumen mínimo para que el aviso diario se escriba en el propio teléfono, sin mandar cuentas a ningún servidor.
 export function saveBrief(brief) {

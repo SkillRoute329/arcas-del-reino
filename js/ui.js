@@ -4,7 +4,7 @@ import { speeches, rulerFace, RULER_FACES, JESTER_FACES, reaction, GLAD, verdict
 import * as SIM from './sim.js';
 import { STUDIES } from './studies.js';
 import { demoState } from './demo.js';
-import { loadLocal, settle, save, saveBrief, connectCloud, download, csv, sanitize } from './store.js';
+import { loadLocal, absorb, keepSafe, settle, save, saveBrief, connectCloud, download, csv, sanitize } from './store.js';
 import * as N from './notify.js';
 import { World } from './world.js';
 import { KINDS, KIND_BUILDS, projectImg, kingImg, jesterImg, icon, ICONS } from './art.js';
@@ -13,6 +13,7 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&
 const app = $('#app'), sheet = $('#sheet'), visit = $('#visit'), intro = $('#intro');
 // Jugar no pide ninguna cuenta: todo queda en el aparato. La copia en la nube de Claude (store.js) sólo se enciende acá, porque hace que la página de Claude tape los botones pidiendo iniciar sesión.
 const NUBE = false;
+const VERSION = 37; // igual que en sw.js
 if (NUBE) await settle();
 let st = E.upgrade(loadLocal() || E.newState()), real = null, now = E.today(), a, view = 'reino', ym = E.monthOf(now), talk = 0, hush = false, F = {}, world, toastT;
 const cur = () => st.king.currency, M = n => E.money(Math.round(n * 100) / 100, cur()), R = n => M(Math.round(n)), P = x => Math.round(x * 100) + ' %';
@@ -33,6 +34,7 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 function measure() { app.style.setProperty('--navh', $('#nav').offsetHeight + 'px'); world.pad = { top: $('#top').offsetHeight + 40, bottom: $('#nav').offsetHeight + (innerWidth < 960 ? 112 : 76) + (real ? 58 : 0) }; world.clamp?.(); }
 function persist() { if (real) return; if (!save(st)) toast('No se pudo guardar en este dispositivo. Haga una copia desde Ajustes.'); }
 function refresh(o = {}) {
+  if (!real && st.ready) absorb(st);
   now = E.today(); const won = Object.keys(st.wins || {}).length;
   if (E.ensureChallenge(st, now) && st.ready) { if (Object.keys(st.wins).length > won) setTimeout(() => toast('Desafío cumplido: tres piedras más para el castillo.'), 900); o.save = true; }
   a = E.analyze(st, now);
@@ -188,7 +190,14 @@ function placeSheet(k) {
   open(`${esc(E.placeName(st, k))} <small>${E.PLACES[k]}</small>`, `<p class="big">${R(v)} <small>este mes</small></p>${k === 'salon' ? says(b ? 'risa' : 'burla', b ? `Van ${P(b.share)} del ingreso en gustos. Este salón ya se llevó ${plural(b.n, 'piedra')} de su castillo.` : 'El salón se lleva piedras del castillo cuando los gustos pasan del 30 % del ingreso. Por ahora, baile tranquilo.') : ''}${cs.filter(c => !c.off).map(c => `<section class="part place"><h3>${med(c)}<span>${esc(c.name)}</span><b>${R(a.month.byCat[c.id] || 0)}</b></h3>${split(c.id, a.month.bySub[c.id])}<p class="legend">Anotar en ${esc(c.name)}</p><div class="chips subs">${subs(c).map(s => `<button type="button" class="chip" data-do="add-sub" data-x="${c.id}/${s.id}">+ ${esc(s.name)}</button>`).join('')}<button type="button" class="chip" data-do="add-cat" data-x="${c.id}">+ ${subs(c).length ? 'Sin detallar' : esc(c.name)}</button></div><button type="button" class="link" data-do="edit-cat-in" data-x="${c.id}">Cambiar ${esc(c.name)} y sus subcategorías</button></section>`).join('') || '<p>Todavía no hay categorías en este edificio.</p>'}<div class="foot">${btn('Nueva categoría acá', 'cat-in', k)}${btn('Traer otra categoría', 'bring-to', k)}${btn('Cambiar nombre', 'place-name', k)}</div>${T.length ? `<section class="part"><h3>Últimos gastos</h3>${T.slice(0, 8).map(txRow).join('')}</section>` : ''}`);
 }
 function towerSheet() { const s = a.stones, r = (t, n) => `<tr><td>${t}</td><td>${n > 0 ? '+' : ''}${n}</td></tr>`; open('El castillo', `<p class="big">${plural(s.n, 'piedra')} <small>de 274</small></p><table class="acc">${r('Días anotados', s.days)}${r('Premios por semana de racha', s.weeks)}${r('Días con aporte a proyectos', s.gifts)}${r('Desafíos cumplidos', s.wins)}${r('Se las llevó el salón de fiestas', -s.lost)}</table><p class="gap">${a.habit.streak ? `Lleva <b>${plural(a.habit.streak, 'día')}</b> de racha; la mejor fue de ${a.habit.best}.` : 'La racha está apagada. Con anotar hoy se enciende.'} Un olvido aislado no la corta.</p><div class="foot">${a.habit.loggedToday ? btn('Anotar gasto', 'add', 'out', 'main') : btn('Anotar gasto', 'add', 'out', 'main') + btn('Hoy no gasté', 'nospend')}</div>`); }
-function arcasSheet() { F = {}; const ps = st.projects.filter(p => !p.done && E.savedIn(p) > 0); open('Las arcas', `<table class="acc"><tr><td>Disponible</td><td>${M(a.reserves)}</td></tr>${ps.map(p => `<tr><td>${esc(p.name)}</td><td>${M(E.savedIn(p))}</td></tr>`).join('')}<tr class="tot"><td>Total del reino</td><td>${M(a.reserves + ps.reduce((t, p) => t + E.savedIn(p), 0))}</td></tr></table><label for="fx">¿No coincide con lo que tiene de verdad?</label><input id="fx" name="amount" inputmode="decimal" autocomplete="off" placeholder="Lo que hay disponible hoy">${foot('Corregir las arcas')}`, 'fix'); }
+// A los reinos que ya tenían anotaciones con fecha anterior a su fundación les cambió el número de arriba: se les muestra la cuenta una sola vez.
+function revisar() {
+  const K = 'arcas/revisado'; try { if (localStorage.getItem(K)) return false; localStorage.setItem(K, '37'); } catch { return false; }
+  if (!st.tx.some(t => !t.prev && t.date < st.createdAt)) return false;
+  arcasSheet('', null, 'Se corrigió la cuenta: antes no sumaba lo anotado con fecha anterior al día en que fundó el reino. Mire si «Disponible» es lo que tiene de verdad. Si no, escríbalo abajo.'); return true;
+}
+function arcasSheet(_, __, nota = '') { F = {}; const ps = st.projects.filter(p => !p.done && E.savedIn(p) > 0), T = k => st.tx.filter(t => t.type === k && !t.prev).reduce((s, t) => s + t.amount, 0), pr = st.projects.reduce((s, p) => s + E.savedIn(p), 0);
+  open('Las arcas', `${nota ? `<p class="va">${nota}</p>` : ''}<table class="acc" id="cuenta"><tr><td>Al empezar, con sus correcciones</td><td>${M(st.opening)}</td></tr><tr><td>Todos los ingresos anotados</td><td>+ ${M(T('in'))}</td></tr><tr><td>Todos los gastos anotados</td><td>− ${M(T('out'))}</td></tr>${pr ? `<tr><td>Puesto en proyectos</td><td>− ${M(pr)}</td></tr>` : ''}<tr class="tot"><td>Disponible</td><td>${M(a.reserves)}</td></tr>${ps.map(p => `<tr><td>${esc(p.name)}</td><td>${M(E.savedIn(p))}</td></tr>`).join('')}${ps.length ? `<tr class="tot"><td>Total del reino</td><td>${M(a.reserves + ps.reduce((t, p) => t + E.savedIn(p), 0))}</td></tr>` : ''}</table><label for="fx">¿No coincide con lo que tiene de verdad?</label><input id="fx" name="amount" inputmode="decimal" autocomplete="off" placeholder="Lo que hay disponible hoy">${foot('Corregir las arcas')}`, 'fix'); }
 const CURR = { UYU: 'Peso uruguayo', ARS: 'Peso argentino', BRL: 'Real', CLP: 'Peso chileno', PYG: 'Guaraní', BOB: 'Boliviano', PEN: 'Sol', COP: 'Peso colombiano', MXN: 'Peso mexicano', USD: 'Dólar', EUR: 'Euro' };
 const currOpts = v => Object.entries({ ...CURR, ...(!CURR[v] && { [v]: v }) }).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t} (${k})</option>`).join('');
 const stylePick = v => `<div class="who">${[['rey', 'Rey'], ['reina', 'Reina']].map(([k, t]) => `<button type="button" data-do="pick-style" data-x="${k}" aria-pressed="${k === v}"><img src="img/${k}-sereno.webp" alt="" width="200" height="233">${t}</button>`).join('')}</div><input type="hidden" name="style" value="${v}">`;
@@ -199,7 +208,7 @@ function settings() {
   <section class="part"><h3>Categorías</h3>${list('Ingresos', 'in')}${list('Gastos', 'out')}<div class="foot">${btn('Nueva categoría', 'new-cat')}</div></section>
   <section class="part"><h3>Se repite cada mes</h3>${st.recurring.map(r => `<button type="button" class="row" data-do="edit-rec" data-x="${r.id}">${med({ ...cat(r.cat), kind: r.type })}<span>${esc(r.name || cat(r.cat).name)}<small>Día ${r.day}${r.vary ? ', varía cada mes' : ''}</small></span><b>${E.expected(st, r) ? (r.vary ? '≈ ' : '') + R(E.expected(st, r)) : ''}</b></button>`).join('') || '<p class="hint">Marque «Se repite todos los meses» al anotar un sueldo, un alquiler o una cuota.</p>'}</section>
   <section class="part"><h3>Reinos de práctica</h3><p class="hint">Con meses de uso ya cargados, para tocar todo sin miedo. Sus datos no se tocan.</p><div class="foot">${btn('Uno próspero', 'demo', 'prospero')}${btn('Uno fiestero', 'demo', 'fiestero')}</div></section>
-  <section class="part"><h3>Privacidad y copias</h3>${privacy()}<div class="foot">${btn('Guardar copia', 'backup')}${btn('Planilla CSV', 'csv')}${btn('Traer copia', 'import')}${btn('Borrar todo', 'wipe', '', 'bad')}</div><input type="file" id="file" accept=".json,application/json" hidden></section>`, 'king');
+  <section class="part"><h3>Privacidad y copias</h3>${privacy()}<div class="foot">${btn('Guardar copia', 'backup')}${btn('Planilla CSV', 'csv')}${btn('Traer copia', 'import')}${btn('Borrar todo', 'wipe', '', 'bad')}</div><input type="file" id="file" accept=".json,application/json" hidden><p class="hint" id="version">Versión ${VERSION}. Se actualiza sola y conserva lo anotado.</p></section>`, 'king');
   notif();
 }
 async function notif() {
@@ -346,7 +355,7 @@ function step(n) {
   intro.scrollTop = 0;
 }
 function found() {
-  const s = E.newState(now); s.ready = true; s.king = { ...D.king, name: D.king.name || 'Majestad' }; s.opening = D.opening.trim() ? E.parseAmount(D.opening) : 0; s.cats = st.cats;
+  keepSafe(); try { localStorage.setItem('arcas/revisado', '37'); } catch { /* igual se juega */ } const s = E.newState(now); s.ready = true; s.king = { ...D.king, name: D.king.name || 'Majestad' }; s.opening = D.opening.trim() ? E.parseAmount(D.opening) : 0; s.cats = st.cats;
   for (const c of s.cats) if (c.kind === 'in' && !c.off) setPay(s, c, fixOf(c)); // lo que ya cobró este mes está en «¿Cuánto tiene ahora?»
   st = s; intro.hidden = true; app.inert = false; talk = 0; hush = false; ym = E.monthOf(now); unroll(); refresh({ save: true, instant: true }); world.home(false);
 }
@@ -384,11 +393,20 @@ document.addEventListener('change', async e => {
 });
 const reopen = () => { if (document.hidden || real || !st.ready || E.today() === now) return; talk = 0; hush = false; refresh(); if (!sheet.open && !visit.open) visitNow(); };
 document.addEventListener('visibilitychange', reopen); setInterval(reopen, 60000);
-addEventListener('storage', e => { if (e.key === 'arcas/v1' && !real && !sheet.open) { const s = loadLocal(); if (s?.ready) { st = E.upgrade(s); refresh({ instant: true }); } } });
+// Otra ventana guardó algo: se muestra enseguida, o al guardar si hay un formulario a medio llenar.
+const other = () => { if (document.hidden || real || sheet.open) return; if (!st.ready) { try { if (JSON.parse(localStorage.getItem('arcas/v1'))?.ready) location.reload(); } catch { /* nada guardado */ } return; } if (absorb(st)) { E.upgrade(st); refresh({ instant: true }); } };
+addEventListener('storage', e => { if (e.key === 'arcas/v1') other(); }); document.addEventListener('visibilitychange', other); addEventListener('focus', other);
 addEventListener('resize', () => { world.active = view === 'reino' || innerWidth >= 960; });
 
 world = new World($('#map'), tap); world.onMove = () => { if (!hush) { hush = true; jester(); } }; self.__world = world;
 go('reino'); refresh({ instant: true }); measure(); new ResizeObserver(measure).observe($('#top'));
-if (st.ready) { unroll(); const q = new URLSearchParams(location.search).has('anotar'); setTimeout(() => q ? txSheet() : visitNow(), q ? 300 : 1300); } else start();
+if (st.ready) { unroll(); const q = new URLSearchParams(location.search).has('anotar'); setTimeout(() => q ? txSheet() : revisar() || visitNow(), q ? 300 : 1300); } else start();
 if (NUBE) connectCloud(s => { if (!s?.ready && !(real || st).ready) return; if (!s?.ready) { s = E.newState(now); if (real) real = s; else { st = s; sheet.close(); visit.close(); refresh({ instant: true }); start(); } return; } E.upgrade(s); if (real) real = s; else { st = s; intro.hidden = true; app.inert = false; refresh({ instant: true }); } }, () => real || st);
-if ('serviceWorker' in navigator && !self.claude && !self.Capacitor?.isNativePlatform?.() && self.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+// La versión nueva llega sola: se busca al volver al juego y cada media hora, y se aplica cuando no hay nada a medio escribir. Todo lo anotado ya está guardado.
+if ('serviceWorker' in navigator && !self.claude && !self.Capacitor?.isNativePlatform?.() && self.isSecureContext) {
+  const sw = navigator.serviceWorker; let nueva = false, had = !!sw.controller, last = Date.now();
+  const apply = () => { if (nueva && st.ready && !real && !sheet.open && !visit.open) { nueva = false; location.reload(); } };
+  sw.addEventListener('controllerchange', () => { if (had) { nueva = true; apply(); } had = true; }); sheet.addEventListener('close', () => setTimeout(apply, 4000)); visit.addEventListener('close', () => setTimeout(apply, 600));
+  sw.register('sw.js', { updateViaCache: 'none' }).then(reg => { const look = () => { if (document.hidden) return; apply(); if (Date.now() - last > 60000) { last = Date.now(); reg.update().catch(() => {}); } }; document.addEventListener('visibilitychange', look); addEventListener('focus', look); setInterval(() => { if (Date.now() - last > 18e5) look(); }, 60000); }).catch(() => {});
+}
+if (st.ready) keepSafe();
