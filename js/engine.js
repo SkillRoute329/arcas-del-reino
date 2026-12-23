@@ -86,8 +86,6 @@ export function upgrade(st) {
   // Las categorías propias caían todas en la Feria sin avisar: las que quedaron con esos valores de fábrica van a donde dice su nombre.
   for (const c of st.cats) if (c.kind === 'out' && c.place === 'mercado' && c.nature === 'need' && !CATALOG.out.some(x => x.id === c.id)) { const g = guess(c.name, ...(c.subs || []).map(s => s.name)); if (g) { c.place = g.place; c.nature = g.nature; if (c.icon === 'coin') c.icon = g.icon; } }
   if (st.cv >= 3) { st.cv = 4; return st; }
-  // Hasta la versión 2 lo anotado con fecha anterior a la fundación movía las arcas: se pasa a `opening` para que el saldo que la persona ve no cambie.
-  st.opening = cents((st.opening || 0) + sum(st.tx.filter(t => t.date < st.createdAt), t => t.type === 'in' ? t.amount : -t.amount));
   if (st.cv >= 2) { st.cv = 4; return st; }
   for (const c of st.cats) { const d = CATALOG.out.find(x => x.id === c.id); if (!d || c.subs) continue; c.subs = structuredClone(d.subs); if (c.name === OLD[c.id]) { c.name = d.name; c.icon = d.icon; } }
   const i = st.cats.findIndex(c => c.id === 'transporte');
@@ -152,10 +150,11 @@ export function logDay(st, date, now) {
   if (d >= 0 && d <= 2 && !st.days[date]) { st.days[date] = 1; return true; }
   return false;
 }
-export function addTx(st, { type, cat, sub, amount, date, note = '', rid }, now) {
+export function addTx(st, { type, cat, sub, amount, date, note = '', rid, prev }, now) {
   const tx = { id: uid(), type, cat, amount: cents(amount), date, note };
   if (sub) tx.sub = sub;
   if (rid) tx.rid = rid;
+  if (prev) tx.prev = true;
   st.tx.push(tx);
   return { tx, stone: logDay(st, date, now) };
 }
@@ -167,8 +166,8 @@ export const contribute = (st, pid, amount, date) => {
 
 // ---------- cuentas ----------
 export const savedIn = p => cents(sum(p.moves, m => m.amount));
-// `opening` es lo que había al fundar: lo cobrado o gastado antes ya está adentro y no vuelve a mover las arcas.
-export const reserves = st => cents(st.opening + sum(st.tx.filter(t => t.date >= st.createdAt), t => t.type === 'in' ? t.amount : -t.amount) - sum(st.projects, savedIn));
+// Todo lo anotado mueve las arcas, tenga la fecha que tenga. Sólo queda afuera lo que la persona marcó como ya contado en lo que tenía al empezar (`prev`).
+export const reserves = st => cents(st.opening + sum(st.tx.filter(t => !t.prev), t => t.type === 'in' ? t.amount : -t.amount) - sum(st.projects, savedIn));
 
 export function totals(st, from, to) {
   const r = { inc: 0, out: 0, need: 0, want: 0, debt: 0, contrib: 0, byCat: {}, bySub: {}, byPlace: {} };
@@ -411,7 +410,7 @@ export function money(n, cur, opts = {}) {
 }
 // Montos cortos para los carteles del mapa.
 export function shortMoney(n, cur) {
-  if (Math.abs(n) < 1e4) return money(Math.round(n), cur);
+  if (Math.abs(n) < 1e8) return money(Math.round(n), cur); // exacto: la persona lo compara con lo que anotó
   const [v, u] = Math.abs(n) >= 1e6 ? [n / 1e6, ' M'] : [n / 1e3, ' mil'];
   return money(0, cur).replace('0', () => String(Math.round(v * (Math.abs(v) < 100 ? 10 : 1)) / (Math.abs(v) < 100 ? 10 : 1)).replace('.', ',')) + u;
 }

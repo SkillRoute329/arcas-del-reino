@@ -71,7 +71,7 @@ export class World {
   }
   set(st, a, shown) {
     this.st = st; this.a = a; const cur = st.king.currency, $ = n => shortMoney(n, cur), I = []; this.shown = shown.stones; if (this.reveal === undefined || shown.instant) this.reveal = shown.regions; this.revealTo = shown.regions; this.waiting = shown.waiting; this.party = partyLevel(a); this.alert = shown.alert;
-    I.push({ id: 'castillo', im: 'castillo' + castleStage(this.shown), f: F.castillo, x: CASTLE[0], y: CASTLE[1], act: 'tower', tag: ['Castillo', `${this.shown} ${this.shown === 1 ? 'piedra' : 'piedras'}`], dy: 12, hit: Math.min(.95, .35 + this.shown / 200) });
+    I.push({ id: 'castillo', im: 'castillo' + castleStage(this.shown), f: F.castillo, x: CASTLE[0], y: CASTLE[1], act: 'tower', tag: ['Castillo', `${a.stones.n} ${a.stones.n === 1 ? 'piedra' : 'piedras'}`], dy: 12, hit: Math.min(.95, .35 + this.shown / 200) });
     for (const [k, [x, y]] of Object.entries(SPOT)) { const v = a.month.byPlace[k] || 0; I.push({ id: k, im: k === 'salon' ? 'salon' + this.party : k, f: F[k], x, y, act: 'place:' + k, tag: [placeName(st, k), v ? $(v) : '', PLACES[k]], dy: 14, hot: k === 'salon' && this.party === 3 }); }
     I.push({ id: 'cofre', im: 'cofre' + chestLevel(a), f: F.cofre, x: CHEST[0], y: CHEST[1], act: 'arcas', tag: ['Disponible', $(a.reserves), 'Arcas'], dy: 16, hot: a.reserves < 0, gold: true });
     const ps = [...st.projects].sort((p, q) => (!!p.done - !!q.done) || (p.due < q.due ? -1 : 1)).slice(0, 3);
