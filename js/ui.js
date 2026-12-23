@@ -13,9 +13,9 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&
 const app = $('#app'), sheet = $('#sheet'), visit = $('#visit'), intro = $('#intro');
 // En el enlace de GitHub todo queda en el aparato. Dentro de la página de Claude el juego corre en un marco y en iPhone lo guardado ahí se va al cerrar: por eso ahí se guarda en la cuenta de Claude de cada uno (store.js). Lo aprobó Jonathan el 23/12/2026, sabiendo que Claude pide iniciar sesión.
 const NUBE = !!self.claude || self !== self.top;
-const VERSION = 42; // igual que en sw.js
+const VERSION = 43; // igual que en sw.js
 const prestado = () => NUBE && !inCloud(); // lo anotado todavía no está a salvo en ninguna cuenta
-let buscando = NUBE;
+let buscando = NUBE; document.documentElement.classList.toggle("encuadrado", NUBE); // deja lugar al cartel de Claude que pide iniciar sesión
 if (NUBE) await settle();
 let st = E.upgrade(loadLocal() || E.newState()), real = null, now = E.today(), a, view = 'reino', ym = E.monthOf(now), talk = 0, hush = false, F = {}, world, toastT;
 const cur = () => st.king.currency, M = n => E.money(Math.round(n * 100) / 100, cur()), R = n => M(Math.round(n)), P = x => Math.round(x * 100) + ' %';

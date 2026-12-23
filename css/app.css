@@ -200,3 +200,4 @@ details.study{border-bottom:1.5px solid var(--line)}details.study summary{paddin
 @media(min-aspect-ratio:1/1) and (max-height:500px){#intro.cover .foot{grid-template-columns:1fr 1.3fr}#intro.cover .foot .main{grid-column:1/-1}}
 #sheet .foot + .hint{margin-top:12px}
 #intro.cover .foot[hidden]{display:none}#busca{position:relative;z-index:1;margin:0 0 40px;font-size:20px}
+.encuadrado #intro.cover{padding-bottom:calc(84px + env(safe-area-inset-bottom))}@media(max-aspect-ratio:1/1){.encuadrado #intro .anfitrion{bottom:calc(7vh + 70px)}}@media(min-aspect-ratio:1/1) and (max-height:500px){.encuadrado #intro.cover{padding-bottom:64px}.encuadrado #intro.cover .title p{display:none}}
