@@ -191,3 +191,4 @@ details.study{border-bottom:1.5px solid var(--line)}details.study summary{paddin
 .catsline{margin-bottom:12px}.catsline img{object-fit:contain}
 .pago[data-mode=libre] .two,.pago:not([data-mode=varia]) .si-varia,.pago[data-mode=varia] .si-fijo,.pago:not([data-mode=libre]) .si-libre{display:none}.pago .hint{margin:8px 0 0}
 #varies{display:none}label:has([name=rec]:checked)+#varies{display:flex}
+.va{margin:10px 0 0;padding:8px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--gold);line-height:1.3}.va .link{padding:0 4px;min-height:0;font-weight:700}

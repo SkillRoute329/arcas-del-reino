@@ -121,7 +121,7 @@ export function sanitize(o, blank) {
   const date = d => { if (!isDate(d)) throw new Error('La copia tiene fechas dañadas.'); return d; };
   const nat = n => ['need', 'want', 'debt'].includes(n) ? n : 'need', io = t => t === 'in' ? 'in' : 'out';
   return {
-    ...blank, ready: true, cv: [3, 2].find(v => o.cv >= v) || 1, places: Object.fromEntries(Object.entries(o.places || {}).filter(([k, v]) => /^[a-z]{3,12}$/.test(k) && v).map(([k, v]) => [k, str(v, 22)])), createdAt: date(o.createdAt), opening: num(o.opening || 0), inflation: num(o.inflation || 0),
+    ...blank, ready: true, cv: [4, 3, 2].find(v => o.cv >= v) || 1, places: Object.fromEntries(Object.entries(o.places || {}).filter(([k, v]) => /^[a-z]{3,12}$/.test(k) && v).map(([k, v]) => [k, str(v, 22)])), createdAt: date(o.createdAt), opening: num(o.opening || 0), inflation: num(o.inflation || 0),
     king: { name: str(o.king?.name, 30), style: o.king?.style === 'reina' ? 'reina' : 'rey', currency: /^[A-Z]{3}$/.test(o.king?.currency) ? o.king.currency : 'UYU' },
     cats: o.cats.map(c => ({ id: key(c.id), name: str(c.name, 40), icon: key(c.icon), kind: io(c.kind), ...(c.kind !== 'in' && { nature: nat(c.nature), place: key(c.place) }), ...(Array.isArray(c.subs) && { subs: c.subs.map(s => ({ id: key(s.id), name: str(s.name, 30), ...(s.off && { off: true }) })) }), ...(c.off && { off: true }) })),
     tx: o.tx.map(t => ({ id: key(t.id), type: io(t.type), cat: key(t.cat), amount: num(t.amount), date: date(t.date), note: str(t.note), ...(t.sub && { sub: key(t.sub) }), ...(t.rid && { rid: key(t.rid) }) })),

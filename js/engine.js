@@ -66,15 +66,33 @@ export const CATALOG = {
 
 // Reinos fundados antes de las subcategorías: se les agregan una sola vez, sin tocar lo anotado ni los nombres que la persona cambió.
 const OLD = { hogar: 'Comida del hogar', vivienda: 'Vivienda y servicios', transporte: 'Transporte' };
+// Por el nombre se sabe a qué edificio va un gasto y de qué clase es: «Créditos» va al Prestamista y es deuda. Es una propuesta; la persona la puede cambiar.
+const HINTS = [
+  [/\b(deuda|credito|prestamo|tarjeta|hipoteca|financi|refinanci|visa|master)/, 'debt', 'prestamista', 'scales'],
+  [/\b(estudi|educa|curso|colegio|escuela|liceo|universi|facultad|clases|idioma|jardin)/, 'need', 'monasterio', 'book'],
+  [/\b(salud|medic|farmacia|dentist|odonto|mutual|optic|lentes|psico|terapia|hospital)/, 'need', 'botica', 'potion'],
+  [/\b(autos?\b|automo|moto|camion|nafta|combustible|gasoil|taxi|uber|omnibus|boleto|transporte|bici|vehiculo|patente|peaje|garaje|mecanico)/, 'need', 'establo', 'wheel'],
+  [/\b(casa|hogar|vivienda|alquiler|luz\b|agua\b|gas\b|internet|ute\b|ose\b|antel|servicios|muebles?\b|gastos comunes|expensas|contribucion)/, 'need', 'molino', 'house'],
+  [/\b(fiesta|salida|ocio|bar\b|bares|cine|juego|viaje|vacacion|hobby|streaming|suscrip|cerveza|cigarr|apuesta|restaur|delivery|paseo|futbol)/, 'want', 'salon', 'goblet'],
+  [/\b(mascota|perro|gato|veterinari)/, 'need', 'mercado', 'paw'], [/\b(ropa|calzado|regalo|perfume|peluquer|tecnolog|capricho)/, 'want', 'mercado', 'cloak'],
+  [/\b(super|almacen|feria|comida|carnicer|verdul|panader|limpieza)/, 'need', 'mercado', 'bread'], [/\bcuotas?\b/, 'debt', 'prestamista', 'scales'],
+];
+export function guess(...names) {
+  for (const n of names) { const s = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), h = HINTS.find(h => h[0].test(s)); if (h) return { nature: h[1], place: h[2], icon: h[3] }; }
+  return null;
+}
 export function upgrade(st) {
-  if (st.cv >= 3 || !st.cats.length) return st;
+  if (st.cv >= 4 || !st.cats.length) return st;
+  // Las categorías propias caían todas en la Feria sin avisar: las que quedaron con esos valores de fábrica van a donde dice su nombre.
+  for (const c of st.cats) if (c.kind === 'out' && c.place === 'mercado' && c.nature === 'need' && !CATALOG.out.some(x => x.id === c.id)) { const g = guess(c.name, ...(c.subs || []).map(s => s.name)); if (g) { c.place = g.place; c.nature = g.nature; if (c.icon === 'coin') c.icon = g.icon; } }
+  if (st.cv >= 3) { st.cv = 4; return st; }
   // Hasta la versión 2 lo anotado con fecha anterior a la fundación movía las arcas: se pasa a `opening` para que el saldo que la persona ve no cambie.
   st.opening = cents((st.opening || 0) + sum(st.tx.filter(t => t.date < st.createdAt), t => t.type === 'in' ? t.amount : -t.amount));
-  if (st.cv >= 2) { st.cv = 3; return st; }
+  if (st.cv >= 2) { st.cv = 4; return st; }
   for (const c of st.cats) { const d = CATALOG.out.find(x => x.id === c.id); if (!d || c.subs) continue; c.subs = structuredClone(d.subs); if (c.name === OLD[c.id]) { c.name = d.name; c.icon = d.icon; } }
   const i = st.cats.findIndex(c => c.id === 'transporte');
   if (i >= 0 && !st.cats.some(c => c.id === 'auto' || c.name.trim().toLowerCase() === 'auto')) st.cats.splice(i, 0, structuredClone(CATALOG.out.find(c => c.id === 'auto')));
-  st.cv = 3; return st;
+  st.cv = 4; return st;
 }
 // Reescribe las subcategorías de una categoría. Las que se quitan pero ya tienen gastos quedan guardadas, sin ofrecerse más.
 // ¿Esto que se anota a mano es uno de los fijos del mes? Misma categoría, sin cobrar todavía y un importe parecido. Evita contarlo dos veces.
@@ -103,7 +121,7 @@ export function setSubs(st, id, list) {
 export const newState = (date = today()) => ({
   v: 1, createdAt: date, updatedAt: 0, ready: false,
   king: { name: '', style: 'rey', currency: 'UYU' }, opening: 0, inflation: 0,
-  cv: 3, places: {}, goals: {}, cats: [], tx: [], projects: [], recurring: [], days: {},
+  cv: 4, places: {}, goals: {}, cats: [], tx: [], projects: [], recurring: [], days: {},
   notify: { on: false, hour: 21 }, challenge: null, wins: {}, seen: { regions: 0, stones: 0 },
 });
 
