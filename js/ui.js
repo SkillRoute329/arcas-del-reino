@@ -13,9 +13,9 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&
 const app = $('#app'), sheet = $('#sheet'), visit = $('#visit'), intro = $('#intro');
 // Jugar no pide ninguna cuenta: todo queda en el aparato. La copia en la nube de Claude (store.js) sólo se enciende acá, porque hace que la página de Claude tape los botones pidiendo iniciar sesión.
 const NUBE = false;
-const VERSION = 40; // igual que en sw.js
+const VERSION = 41; // igual que en sw.js
 // Dentro de la página de Claude el juego corre en un marco: en iPhone lo guardado ahí vive en la memoria y se va al cerrar la aplicación. Por eso se avisa y se ofrece la copia.
-const PRESTADO = !!self.claude && !NUBE;
+const PRESTADO = (!!self.claude || self !== self.top) && !NUBE;
 if (NUBE) await settle();
 let st = E.upgrade(loadLocal() || E.newState()), real = null, now = E.today(), a, view = 'reino', ym = E.monthOf(now), talk = 0, hush = false, F = {}, world, toastT;
 const cur = () => st.king.currency, M = n => E.money(Math.round(n * 100) / 100, cur()), R = n => M(Math.round(n)), P = x => Math.round(x * 100) + ' %';
