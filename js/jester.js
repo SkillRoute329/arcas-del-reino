@@ -77,7 +77,7 @@ export function speeches(st, a) {
   else if (m.inc > 0 && !m.provisional && m.out > m.inc && !a.hardship) say('deficit', 'enojo', `Entran ${$(m.inc)} y salen ${$(m.out)} por mes. Con esa resta hasta yo, que cobro en cebollas, me preocupo.`, 'consejo');
 
   for (const p of st.projects) {
-    const f = a.projects[p.id];
+    const f = a.projects[p.id]; if (p.done) continue;
     if (f.verdict === 'no-llega' && !a.hardship) say('p-' + p.id, 'burla', `«${p.name}»: ${verdictText(st, p, f)}`, 'proyectos');
     if (f.verdict === 'puede') say('p-' + p.id, 'aburrido', `«${p.name}»: ${verdictText(st, p, f)}`, 'proyectos');
     if (f.verdict === 'cumple') say('p-' + p.id, 'aplauso', `«${p.name}» va por ${pct(f.pct)}. ${verdictText(st, p, f)}`, 'proyectos');
@@ -111,7 +111,7 @@ export function rulerFace(st, a) {
   if (a.reserves < 0) return f('llanto', 'Las arcas están en rojo.');
   if (a.hardship) return f('triste', 'Lo esencial y las deudas se llevan casi todo.');
   if (h.away >= 4) return f('cansado', `Lleva ${h.away} días esperando noticias.`);
-  if (st.projects.some(p => a.projects[p.id]?.verdict === 'logrado')) return f('risa', 'Hay un proyecto pagado.');
+  if (st.projects.some(p => !p.done && a.projects[p.id]?.verdict === 'logrado')) return f('risa', 'Hay un proyecto pagado.');
   if (m.inc > 0 && !m.provisional && m.out > m.inc) return f('preocupado', 'Sale más oro del que entra.');
   if (a.stones.byMonth.some(b => b.ym === now.slice(0, 7))) return f('enojo', 'El salón de fiestas se está llevando piedras.');
   if (h.loggedToday && h.streak >= 7) return f('orgullo', `${h.streak} días seguidos anotando.`);

@@ -104,9 +104,11 @@ export function expected(st, r) {
   return l.length ? cents(mean(l.map(t => t.amount))) : r.amount;
 }
 const skipped = (r, ym) => r.skipped === ym || !!r.skips?.includes(ym);
+// Aguinaldo, salario vacacional y horas extra no son el sueldo del mes: si se confundieran, el sueldo no se pediría.
+const extra = (st, r, x) => !r.sub && /aguinaldo|vacacional|extra/i.test(st.cats?.find(c => c.id === x.cat)?.subs?.find(s => s.id === x.sub)?.name || '');
 export function matchRecurring(st, x) {
   const ym = monthOf(x.date);
-  return st.recurring.filter(r => r.type === x.type && r.cat === x.cat && (!r.sub || !x.sub || r.sub === x.sub) && !skipped(r, ym) && (r.vary ? x.amount >= expected(st, r) * .4 : Math.abs(x.amount - r.amount) <= r.amount * .25) && !st.tx.some(t => t.rid === r.id && monthOf(t.date) === ym))
+  return st.recurring.filter(r => r.type === x.type && r.cat === x.cat && (!r.sub || !x.sub || r.sub === x.sub) && !extra(st, r, x) && !skipped(r, ym) && (r.vary ? x.amount >= expected(st, r) * .4 : Math.abs(x.amount - r.amount) <= r.amount * .25) && !st.tx.some(t => t.rid === r.id && monthOf(t.date) === ym))
     .sort((p, q) => Math.abs(x.amount - p.amount) - Math.abs(x.amount - q.amount))[0];
 }
 export function setSubs(st, id, list) {
@@ -129,18 +131,18 @@ export const newState = (date = today()) => ({
 
 // ---------- lectura de importes escritos a mano ("1.500", "1.500,50", "1500.5") ----------
 export function parseAmount(raw) {
-  let s = String(raw ?? '').replace(/[^\d.,]/g, '');
+  let s = String(raw ?? '').replace(/[^\d.,]/g, '').replace(/^[.,]+(?=\d+[.,]|\d{3}$)/, '');
   if (!/\d/.test(s)) return NaN;
   const dot = s.lastIndexOf('.'), com = s.lastIndexOf(',');
   if (dot >= 0 && com >= 0) {
     const dec = dot > com ? '.' : ',', th = dec === '.' ? ',' : '.';
-    s = s.split(th).join('').replace(dec, '.');
+    s = s.split(th).join(''); const i = s.lastIndexOf(dec); s = s.slice(0, i).split(dec).join('') + '.' + s.slice(i + 1);
   } else {
     const sep = dot >= 0 ? '.' : com >= 0 ? ',' : null;
     if (sep) {
       const parts = s.split(sep);
-      const thousands = parts.length > 2 || (parts[1].length === 3 && parts[0] !== '0' && parts[0] !== '');
-      s = thousands ? parts.join('') : parts.join('.');
+      const last = parts.at(-1), thousands = last.length === 3 && parts[0] !== '0' && parts[0] !== '' && parts[0].length <= 3; // «1.500.50» son 1500,50: el último grupo no es de mil
+      s = thousands || (parts.length > 2 && !last) ? parts.join('') : parts.slice(0, -1).join('') + '.' + last;
     }
   }
   const n = Number(s);
@@ -155,7 +157,8 @@ export function logDay(st, date, now) {
   return false;
 }
 export function addTx(st, { type, cat, sub, amount, date, note = '', rid, prev }, now) {
-  const tx = { id: uid(), type, cat, amount: cents(amount), date, note };
+  // El pago de un fijo lleva siempre la misma identidad en ese mes: si se confirma en dos aparatos a la vez, es uno solo.
+  const own = rid && `${rid}-${monthOf(date)}`, tx = { id: own && !st.tx.some(t => t.id === own) ? own : uid(), type, cat, amount: cents(amount), date, note };
   if (sub) tx.sub = sub;
   if (rid) tx.rid = rid;
   if (prev) tx.prev = true;
@@ -195,13 +198,19 @@ export const monthTotals = (st, ym) => totals(st, ym + '-01', ym + '-31');
 
 export const startOf = st => st.tx.reduce((m, t) => t.date < m ? t.date : m, st.createdAt);
 
+// Desde cuándo hay datos para calcular lo típico. Un gasto viejo suelto no abre meses vacíos: harían creer que no se cobraba.
+const baseOf = st => st.tx.reduce((m, t) => t.type === 'in' && t.date < m ? t.date : m, st.createdAt);
+
 // Meses "corridos" hacia atrás desde hoy: cada uno contiene exactamente un cobro o pago mensual, caiga el día que caiga.
 function blocks(st, now, max = 6) {
-  const start = startOf(st), out = [], byId = Object.fromEntries(st.recurring.map(r => [r.id, r])), [ny, nm, nd] = now.split('-').map(Number);
+  const start = baseOf(st), out = [], byId = Object.fromEntries(st.recurring.map(r => [r.id, r])), [ny, nm, nd] = now.split('-').map(Number);
   // El último día del mes vale 31, y un fijo pagado en su fecha vale por su día: así un sueldo de fin de mes no cae dos veces (ni ninguna) en un mes corto.
   const day = t => { const [y, m, d] = t.date.split('-').map(Number), l = lastDay(y, m), r = byId[t.rid]; return r && d === Math.min(r.day, l) ? r.day : d === l ? 31 : d; };
   const end = nd === lastDay(ny, nm), today = end ? 31 : nd, lot = Array.from({ length: max }, () => []);
-  for (const t of st.tx) { if (t.date > now) continue; const [y, m] = t.date.split('-').map(Number), i = Math.max(0, (ny - y) * 12 + nm - m - (day(t) > today ? 1 : 0)); if (i < max) lot[i].push(t); }
+  // Un fijo que ya venció y todavía no se confirmó cuenta por lo esperado, y uno pagado antes o después de su día cuenta en su mes: el día de cobro no puede parecer una caída.
+  const cur = monthOf(now), open = pendingRecurring(st, now).filter(r => r.ym === cur).map(r => ({ rid: r.id, type: r.type, cat: r.cat, sub: r.sub, amount: expected(st, r), date: r.due })), all = [...st.tx, ...open];
+  const paid = new Set(all.filter(t => t.rid && t.date <= now && monthOf(t.date) === cur).map(t => t.rid));
+  for (const t of all) { if (t.date > now) continue; const [y, m] = t.date.split('-').map(Number), r = byId[t.rid], wait = r ? !paid.has(r.id) && !skipped(r, cur) : day(t) > today, i = Math.max(0, (ny - y) * 12 + nm - m - (wait ? 1 : 0)); if (i < max) lot[i].push(t); }
   for (let i = 0; i < max; i++) {
     const from = end ? addMonths(monthOf(now) + '-01', -i) : addDays(addMonths(now, -(i + 1)), 1);
     if (from < start) break;
@@ -212,7 +221,7 @@ function blocks(st, now, max = 6) {
 const mean = xs => xs.length ? sum(xs) / xs.length : 0;
 
 export function monthly(st, now) {
-  const hist = diffDays(startOf(st), now) + 1, bs = blocks(st, now);
+  const since = baseOf(st), hist = diffDays(since, now) + 1, bs = blocks(st, now);
   if (bs.length) {
     const incs = bs.map(b => b.inc), avg = mean(incs), last3 = bs.slice(0, 3);
     const irregular = bs.length > 1 && avg > 0 && (Math.max(...incs) - Math.min(...incs)) / avg > .35;
@@ -225,17 +234,18 @@ export function monthly(st, now) {
     return m;
   }
   // Menos de un mes de datos: lo fijo se toma entero y lo variable se proyecta por día.
-  const t = totals(st, startOf(st), now), cats = Object.fromEntries(st.cats.map(c => [c.id, c]));
+  const cats = Object.fromEntries(st.cats.map(c => [c.id, c]));
   const m = { hist, months: 0, provisional: true, irregular: false, out: 0, need: 0, want: 0, debt: 0, byCat: {} };
   // De cada fijo vale lo que de verdad se cobró o pagó; si todavía no pasó, lo esperado.
-  const worth = r => { const l = st.tx.filter(x => x.rid === r.id && x.date <= now); return l.length ? mean(l.map(x => x.amount)) : expected(st, r); };
+  const worth = r => { const l = st.tx.filter(x => x.rid === r.id && x.type === r.type && x.date <= now); return l.length ? mean(l.map(x => x.amount)) : expected(st, r); };
   const recIn = sum(st.recurring.filter(r => r.type === 'in'), worth);
   const fixed = new Set(st.recurring.map(r => r.id));
   m.inc = m.incAvg = recIn + sum(st.tx.filter(x => x.type === 'in' && !fixed.has(x.rid)), x => x.amount);
   const add = (cat, v) => { m.out += v; m[cats[cat]?.nature || 'need'] += v; m.byCat[cat] = (m.byCat[cat] || 0) + v; };
   for (const r of st.recurring) if (r.type === 'out') add(r.cat, worth(r));
   const span = Math.max(hist, 7);
-  for (const x of st.tx) if (x.type === 'out' && !fixed.has(x.rid)) add(x.cat, x.amount / span * 30);
+  // Una compra grande suelta (más del 15 % del ingreso) se cuenta una vez: comprar una heladera no es comprar una por semana.
+  for (const x of st.tx) if (x.type === 'out' && !fixed.has(x.rid) && x.date >= since && x.date <= now) add(x.cat, m.inc > 0 && x.amount > m.inc * .15 ? x.amount : x.amount / span * 30);
   return m;
 }
 
@@ -268,12 +278,13 @@ export function runs(st) {
     else if (r && gap === 2 && clean >= 6) { r.len++; clean = 1; r.end = d; r.forgiven++; }
     else { r = { start: d, end: d, len: 1, forgiven: 0 }; clean = 1; rs.push(r); }
   }
+  if (r) r.clean = clean;
   return rs;
 }
 export function habit(st, now) {
   const rs = runs(st), last = rs.at(-1), total = Object.keys(st.days).length;
   const gap = last ? diffDays(last.end, now) : Infinity;
-  const streak = last && (gap <= 1 || (gap === 2 && last.len >= 6)) ? last.len : 0;
+  const streak = last && (gap <= 1 || (gap === 2 && last.clean >= 6)) ? last.len : 0;
   const unlocked = REGIONS.filter(r => total >= r.days).length;
   return {
     total, streak, best: Math.max(0, ...rs.map(r => r.len)), loggedToday: !!st.days[now], loggedYesterday: !!st.days[addDays(now, -1)],
@@ -310,7 +321,8 @@ export function forecast(st, now, m = monthly(st, now)) {
   const pool = Object.entries(m.byCat).filter(([c]) => cats[c]?.nature === 'want').sort((a, b) => b[1] - a[1]).map(([cat, v]) => ({ cat, from: v, left: v * .5 }));
   for (const p of order) {
     const saved = savedIn(p), days = diffDays(now, p.due), left = Math.max(days / 30.44, 0);
-    const target = cents(p.target * (1 + (st.inflation || 0) / 100) ** Math.max(days / 365.25, 0));
+    const target = cents(p.target * (1 + (st.inflation || 0) / 100) ** Math.max(diffDays(p.pricedAt || p.createdAt, p.due) / 365.25, 0)); // sube desde el día en que se puso el precio; si no, la meta se achicaría sola
+    if (p.done) { res[p.id] = { id: p.id, saved, target: saved || target, remaining: 0, pct: 1, monthsLeft: left, need: 0, cuts: [], gap: 0, pace: 0, free, etaPace: 0, etaFree: 0, verdict: 'logrado' }; continue; } // ya se compró: no pide nada
     const remaining = Math.max(0, cents(target - saved));
     const f = { id: p.id, saved, target, remaining, pct: clamp(saved / target), monthsLeft: left, need: remaining / Math.max(left, 1), cuts: [], gap: 0 };
     const from = addMonths(now, -3), born = p.createdAt > from ? p.createdAt : from;
@@ -320,7 +332,7 @@ export function forecast(st, now, m = monthly(st, now)) {
     f.etaPace = f.pace > 0 ? remaining / f.pace : Infinity;
     f.etaFree = free > 0 ? remaining / free : Infinity;
     if (!remaining) f.verdict = 'logrado';
-    else if (days <= 0) f.verdict = 'vencido';
+    else if (days < 0) f.verdict = 'vencido';
     else if (m.inc <= 0 || (m.provisional && m.hist < 7)) f.verdict = 'sin-datos';
     else if (f.pace >= f.need * .97 && free >= f.need * .97) f.verdict = 'cumple';
     else if (free >= f.need) f.verdict = 'puede';
@@ -334,7 +346,7 @@ export function forecast(st, now, m = monthly(st, now)) {
       }
       f.gap = gap > .5 ? gap : 0;
     }
-    if (remaining) free -= f.need;
+    if (remaining && f.verdict !== 'vencido') free -= f.need;
     res[p.id] = f;
   }
   return res;
@@ -356,14 +368,16 @@ export function health(st, now, m = monthly(st, now)) {
     { id: 'deudas', name: 'Peso de las deudas', w: 10, v: has ? clamp((.5 - m.debt / m.inc) / (.5 - RULES.debtOk)) : null, detail: { rate: has ? m.debt / m.inc : null } },
   ];
   const on = parts.filter(p => p.v !== null);
-  return { score: Math.round(100 * sum(on, p => p.v * p.w) / sum(on, p => p.w)), parts, saveRate, cushion, essential };
+  const score = Math.round(100 * sum(on, p => p.v * p.w) / sum(on, p => p.w));
+  return { score: has ? score : Math.min(score, 60), // sin saber qué entra no se puede decir que prospera
+    parts, saveRate, cushion, essential };
 }
 
 export const dueOf = (r, ym) => { const [y, m] = ym.split('-').map(Number); return `${ym}-${pad(Math.min(r.day, lastDay(y, m)))}`; };
 export function pendingRecurring(st, now) {
   // Un ingreso declarado hoy con día de cobro ya pasado también se pregunta: el saldo inicial es sólo el ahorro previo.
-  // También los del mes pasado: quien cobra el 31 no siempre abre el juego ese mismo día.
-  return [monthOf(addMonths(monthOf(now) + '-01', -1)), monthOf(now)].flatMap(ym => st.recurring.map(r => ({ ...r, ym, due: dueOf(r, ym) }))
+  // También los de meses anteriores, hasta un año: quien pasa un tiempo sin entrar no pierde un sueldo ni un alquiler.
+  return Array.from({ length: 12 }, (_, i) => monthOf(addMonths(monthOf(now) + '-01', i - 11))).flatMap(ym => st.recurring.map(r => ({ ...r, ym, due: dueOf(r, ym) }))
     .filter(r => r.due <= now && (r.due >= r.createdAt || (r.type === 'in' && ym === monthOf(r.createdAt))) && !skipped(r, ym) && !st.tx.some(t => t.rid === r.id && monthOf(t.date) === ym)));
 }
 
@@ -408,14 +422,14 @@ export function analyze(st, now = today()) {
 }
 
 export function money(n, cur, opts = {}) {
-  const abs = Math.abs(n), dec = abs < 100 && abs % 1 ? 2 : 0;
+  const abs = Math.abs(n), dec = Math.round(abs * 100) % 100 ? 2 : 0;
   try {
     return new Intl.NumberFormat('es-UY', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol', minimumFractionDigits: dec, maximumFractionDigits: dec, ...opts }).format(n);
   } catch { return '$ ' + n.toFixed(dec); }
 }
 // Montos cortos para los carteles del mapa.
-export function shortMoney(n, cur) {
-  if (Math.abs(n) < 1e8) return money(Math.round(n), cur); // exacto: la persona lo compara con lo que anotó
+export function shortMoney(n, cur, top = 1e8) {
+  if (Math.abs(n) < top) return money(Math.abs(n) < 1e6 ? cents(n) : Math.round(n), cur); // exacto: la persona lo compara con lo que anotó
   const [v, u] = Math.abs(n) >= 1e6 ? [n / 1e6, ' M'] : [n / 1e3, ' mil'];
   return money(0, cur).replace('0', () => String(Math.round(v * (Math.abs(v) < 100 ? 10 : 1)) / (Math.abs(v) < 100 ? 10 : 1)).replace('.', ',')) + u;
 }

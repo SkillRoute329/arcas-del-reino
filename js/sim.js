@@ -86,7 +86,7 @@ export function card(b, g) {
   if (c.loss) { add('Aguantar con las arcas', [mv('ingreso', 'fuera', n)]); if (p && limit(b, P, g.moves, at) > .5) add(`No poner en «${p.name}» este mes`, [mv('ingreso', 'fuera', n), mv(P, 'arcas', limit(b, P, g.moves, at))]); if (want) add(`Achicar ${want.name.toLowerCase()} este mes`, [mv('ingreso', 'fuera', n), mv('cat:' + want.id, 'arcas', Math.min(n, limit(b, 'cat:' + want.id, g.moves, at)))]); }
   if (c.calm) { add('Dejarlo en las arcas', []); if (p) add(`Ponerlo en «${p.name}»`, [mv('arcas', P, n)]); if (want) add(`Pasar parte de ${want.name.toLowerCase()} a las arcas`, [mv('cat:' + want.id, 'arcas', Math.min(n, limit(b, 'cat:' + want.id, g.moves, at)))]); }
   // Siempre hay algo que decidir, aunque no quede de dónde achicar.
-  if (o.length < 2) c.loss ? add('Salir a buscar changas', [mv('ingreso', 'fuera', n), mv('extra', 'arcas', nice(n / 2))]) : add('Pedir fiado: tres pagos, con recargo', [0, 1, 2].map(k => ({ from: 'arcas', to: 'fuera', amount: round(n * 1.15 / 3), at: at + k })));
+  if (o.length < 2) c.loss ? add('Salir a buscar changas', [mv('ingreso', 'fuera', n), mv('extra', 'arcas', nice(n / 2))]) : add('Pedir fiado: tres pagos, con recargo', [0, 1, 2].map(k => ({ from: 'arcas', to: 'fuera', amount: round(n * 1.15 / 3), at: Math.min(at + k, HORIZON) })));
   // «ingreso → fuera» descuenta una sola vez: el oro no entra y tampoco se gasta.
   for (const x of o) x.moves = x.moves.map(m => m.from === 'ingreso' ? { ...m, to: 'nada' } : m);
   return { id: c.id, mood: c.mood, amount: n, text: c.text, options: o };
